@@ -1,7 +1,7 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import {
-  ArrowDown, ArrowUp, Bell, CheckCircle2, History, Mail, MoreHorizontal, Pause, Pencil, Play, Plus, Repeat, Search, Send, Trash2,
+  ArrowDown, ArrowUp, Bell, CheckCircle2, History, Mail, MoreHorizontal, Pause, Pencil, Play, Plus, Printer, Repeat, Search, Send, Trash2,
 } from 'lucide-react';
 import { call } from '../lib/api';
 import { PRESETS, addDays, upcomingPresetDays, daysBetween, fmtDate, fmtDateTime, presetLabel, summarizeDays, todayJkt } from '../lib/format';
@@ -9,6 +9,7 @@ import type { Preset, Recurrence, Reminder } from '../lib/types';
 import { useSession } from '../session';
 import { Confirm, Drawer, Empty, ErrorBox, Modal, SkeletonRows, StatusBadge, useLoad, useToast } from '../components/ui';
 import { MultiDatePicker } from '../components/MultiDatePicker';
+import { ReminderExportModal } from './ReminderExport';
 
 export function DivisionSelect({ value, onChange, all = true }: { value: string; onChange: (v: string) => void; all?: boolean }) {
   const { divisions } = useSession();
@@ -44,6 +45,7 @@ export function RemindersPage({ params }: { params: URLSearchParams }) {
   const [history, setHistory] = useState<Reminder | null>(null);
   const [confirm, setConfirm] = useState<{ kind: 'delete' | 'complete' | 'pause' | 'resume'; r: Reminder } | null>(null);
   const [reason, setReason] = useState('');
+  const [printing, setPrinting] = useState(false);
 
   useEffect(() => { setFilter(params.get('f') || 'semua'); setQ(params.get('q') || ''); if (params.get('d')) setDiv(params.get('d')!); }, [params]);
 
@@ -86,6 +88,7 @@ export function RemindersPage({ params }: { params: URLSearchParams }) {
     <>
       <div className="page-head">
         <div className="grow"><h1>Reminder</h1><div className="sub">Daftar tugas yang harus diselesaikan sebelum jatuh tempo.</div></div>
+        <button className="btn" onClick={() => setPrinting(true)}><Printer />Cetak</button>
         <button className="btn btn-primary" onClick={() => setEditing('new')}><Plus />Reminder baru</button>
       </div>
       {error && <ErrorBox>{error}</ErrorBox>}
@@ -156,6 +159,7 @@ export function RemindersPage({ params }: { params: URLSearchParams }) {
 
       {editing && <ReminderForm initial={editing === 'new' ? undefined : editing} defaultDivision={div} onClose={() => setEditing(null)} onSaved={() => { setEditing(null); reload(); }} />}
       {history && <HistoryDrawer r={history} onClose={() => setHistory(null)} />}
+      {printing && <ReminderExportModal onClose={() => setPrinting(false)} />}
       {confirm && (
         <Confirm
           title={{ delete: 'Hapus reminder?', complete: 'Tandai selesai?', pause: 'Jeda reminder?', resume: 'Aktifkan lagi?' }[confirm.kind]}

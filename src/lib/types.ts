@@ -43,6 +43,8 @@ export interface Reminder {
   status: Status; isRecurring: boolean; recurrenceType: Recurrence; lastCompletedDate: string | null;
   isUpdated: boolean; isDeleted: boolean; changeNote: string;
   createdBy: string | null; createdAt: string | null; updatedBy: string | null; updatedAt: string | null;
+  /** ID pembuat; belum ada di respons API versi lama */
+  createdById?: number | null;
   deletedBy: string | null; deletedAt: string | null;
 }
 
