@@ -29,12 +29,12 @@ const NAV = [
   { name: 'beranda', label: 'Beranda', icon: Home },
   { name: 'reminder', label: 'Reminder', icon: Bell },
 ];
-const ADMIN_NAV = [
+const ADMIN_NAV: { name: string; label: string; icon: typeof Home; staff?: boolean }[] = [
   { name: 'unit-kerja', label: 'Unit Kerja', icon: Building2 },
-  { name: 'pengguna', label: 'Pengguna', icon: UsersIcon },
+  { name: 'pengguna', label: 'Pengguna', icon: UsersIcon, staff: true },
   { name: 'broadcast', label: 'Broadcast email', icon: Send },
-  { name: 'log', label: 'Log aktivitas', icon: FileClock },
-  { name: 'notifikasi', label: 'Log notifikasi', icon: Mail },
+  { name: 'log', label: 'Log aktivitas', icon: FileClock, staff: true },
+  { name: 'notifikasi', label: 'Log notifikasi', icon: Mail, staff: true },
   { name: 'pengaturan', label: 'Pengaturan', icon: SettingsIcon },
 ];
 
@@ -96,8 +96,12 @@ export default function App() {
 
 function Shell({ user, divisions, telegramBot, setUser, logout, refresh, route }: { user: User; divisions: DivisionRef[]; telegramBot: string; setUser: (u: User) => void; logout: () => void; refresh: () => Promise<void>; route: Route }) {
   const isSuper = user.role === 'SUPERADMIN';
+  const isAdmin = user.role === 'ADMIN';
+  const isMulti = isSuper || isAdmin;
+  // Admin: menu administrasi tanpa Unit Kerja, Broadcast, dan Pengaturan
+  const adminNav = isSuper ? ADMIN_NAV : isAdmin ? ADMIN_NAV.filter(n => n.staff) : [];
   const go = useCallback((r: string) => { window.location.hash = '#/' + r; }, []);
-  const value = useMemo<SessionValue>(() => ({ user, divisions, isSuper, setUser, logout, go, refresh, telegramBot }), [user, divisions, isSuper, setUser, logout, go, refresh, telegramBot]);
+  const value = useMemo<SessionValue>(() => ({ user, divisions, isSuper, isAdmin, isMulti, setUser, logout, go, refresh, telegramBot }), [user, divisions, isSuper, isAdmin, isMulti, setUser, logout, go, refresh, telegramBot]);
   const theme = useTheme();
   const [menu, setMenu] = useState(false);
   const menuRef = useRef<HTMLDivElement>(null);
@@ -107,7 +111,7 @@ function Shell({ user, divisions, telegramBot, setUser, logout, refresh, route }
     return () => document.removeEventListener('mousedown', h);
   }, []);
 
-  const allowed = new Set(['beranda', 'reminder', 'profil', 'tautkan-telegram', ...(isSuper ? ['admin', ...ADMIN_NAV.map(n => n.name)] : [])]);
+  const allowed = new Set(['beranda', 'reminder', 'profil', 'tautkan-telegram', ...(adminNav.length ? ['admin', ...adminNav.map(n => n.name)] : [])]);
   const name = allowed.has(route.name) ? route.name : 'beranda';
   useEffect(() => { window.scrollTo(0, 0); }, [name]);
 
@@ -121,7 +125,7 @@ function Shell({ user, divisions, telegramBot, setUser, logout, refresh, route }
     case 'log': page = <ActivityLogPage />; break;
     case 'notifikasi': page = <NotificationLogPage />; break;
     case 'pengaturan': page = <SettingsPage />; break;
-    case 'admin': page = <AdminHub />; break;
+    case 'admin': page = <AdminHub nav={adminNav} />; break;
     case 'tautkan-telegram': page = <TelegramLinkPage token={route.params.get('t') || ''} />; break;
     default: page = <HomePage />;
   }
@@ -134,7 +138,7 @@ function Shell({ user, divisions, telegramBot, setUser, logout, refresh, route }
 
   return (
     <SessionCtx.Provider value={value}>
-      <div className="app" style={{ ['--rail' as string]: isSuper ? 'var(--role-admin)' : 'var(--role-user)' }}>
+      <div className="app" style={{ ['--rail' as string]: isMulti ? 'var(--role-admin)' : 'var(--role-user)' }}>
         <header className="topbar">
           <div className="brandmark"><img src="/logo-usg.png" alt="UTSG" width={52} height={24} /><span className="sep" aria-hidden /><span>Reminder</span></div>
           <span className="today muted small">{fmtLongToday()}</span>
@@ -143,7 +147,7 @@ function Shell({ user, divisions, telegramBot, setUser, logout, refresh, route }
               <span className="avatar" aria-hidden>{initials(user.fullName || user.username)}</span>
               <span className="uname" style={{ textAlign: 'left', lineHeight: '16px' }}>
                 <span style={{ display: 'block', fontWeight: 600 }}>{user.fullName || user.username}</span>
-                <span className="caption">{isSuper ? 'Superadmin' : user.divisionName}</span>
+                <span className="caption">{isSuper ? 'Superadmin' : isAdmin ? `Admin · ${(user.adminDivisionNames || []).length} unit kerja` : user.divisionName}</span>
               </span>
               <ChevronDown size={16} />
             </button>
@@ -158,14 +162,14 @@ function Shell({ user, divisions, telegramBot, setUser, logout, refresh, route }
         </header>
         <nav className="sidebar" aria-label="Navigasi utama">
           {NAV.map(n => <NavBtn key={n.name} n={n} />)}
-          {isSuper && <><div className="nav-sec">Administrasi</div>{ADMIN_NAV.map(n => <NavBtn key={n.name} n={n} />)}</>}
+          {adminNav.length > 0 && <><div className="nav-sec">Administrasi</div>{adminNav.map(n => <NavBtn key={n.name} n={n} />)}</>}
           <div className="nav-sec">Akun</div>
           <NavBtn n={{ name: 'profil', label: 'Profil', icon: UserIcon }} />
         </nav>
         <main className="main">{page}</main>
         <nav className="tabbar" aria-label="Navigasi">
-          {[...NAV, ...(isSuper ? [{ name: 'admin', label: 'Admin', icon: LayoutGrid }] : []), { name: 'profil', label: 'Profil', icon: UserIcon }].map(n => (
-            <button key={n.name} aria-current={name === n.name || (n.name === 'admin' && ADMIN_NAV.some(a => a.name === name)) ? 'page' : undefined} onClick={() => go(n.name)}>
+          {[...NAV, ...(adminNav.length ? [{ name: 'admin', label: 'Admin', icon: LayoutGrid }] : []), { name: 'profil', label: 'Profil', icon: UserIcon }].map(n => (
+            <button key={n.name} aria-current={name === n.name || (n.name === 'admin' && adminNav.some(a => a.name === name)) ? 'page' : undefined} onClick={() => go(n.name)}>
               <n.icon />{n.label}
             </button>
           ))}
@@ -175,13 +179,13 @@ function Shell({ user, divisions, telegramBot, setUser, logout, refresh, route }
   );
 }
 
-function AdminHub() {
+function AdminHub({ nav }: { nav: typeof ADMIN_NAV }) {
   const go = (r: string) => { window.location.hash = '#/' + r; };
   return (
     <>
       <div className="page-head"><div><h1>Administrasi</h1><div className="sub">Kelola unit kerja, pengguna, dan pantau aktivitas.</div></div></div>
       <div className="panel">
-        {ADMIN_NAV.map(n => (
+        {nav.map(n => (
           <button key={n.name} className="nav-item" style={{ height: 52, borderBottom: '1px solid var(--line)', borderRadius: 0, color: 'var(--ink)' }} onClick={() => go(n.name)}>
             <n.icon />{n.label}
           </button>

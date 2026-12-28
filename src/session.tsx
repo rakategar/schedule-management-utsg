@@ -5,6 +5,10 @@ export interface SessionValue {
   user: User;
   divisions: DivisionRef[];
   isSuper: boolean;
+  /** Peran ADMIN: kelola beberapa unit kerja, tanpa menu pengaturan */
+  isAdmin: boolean;
+  /** Superadmin atau admin: bisa melihat lebih dari satu unit kerja */
+  isMulti: boolean;
   setUser: (u: User) => void;
   logout: () => void;
   go: (route: string) => void;

@@ -3,6 +3,7 @@ import { FileSpreadsheet, FileText, Printer, Search } from 'lucide-react';
 import { call } from '../lib/api';
 import { STATUS_LABEL, exportReminders, matchStatus } from '../lib/exportReminders';
 import type { ExportFormat, ExportStatus } from '../lib/exportReminders';
+import { ROLE_LABEL } from '../lib/types';
 import type { Reminder, User } from '../lib/types';
 import { useSession } from '../session';
 import { ErrorBox, Modal, useLoad, useToast } from '../components/ui';
@@ -17,18 +18,18 @@ const createdBy = (r: Reminder, u: User) => (r.createdById != null ? r.createdBy
 /**
  * Reminder "milik" seorang user:
  * - USER       → semua reminder di unit kerjanya (sama dengan yang tampil di menu Reminder miliknya)
- * - SUPERADMIN → reminder yang dia buat (superadmin tidak terikat unit kerja)
+ * - SUPERADMIN / ADMIN → reminder yang dia buat (tidak terikat satu unit kerja)
  */
 const ownedBy = (r: Reminder, u: User) => (u.role === 'USER' ? u.divisionId != null && r.divisionId === u.divisionId : createdBy(r, u));
 
 const listNames = (names: string[]) => (names.length <= 5 ? names.join(', ') : `${names.slice(0, 5).join(', ')}, dan ${names.length - 5} lainnya`);
 
 export function ReminderExportModal({ onClose }: { onClose: () => void }) {
-  const { user, isSuper } = useSession();
+  const { user, isMulti } = useSession();
   const toast = useToast();
   const [status, setStatus] = useState<ExportStatus>('ongoing');
   const [format, setFormat] = useState<ExportFormat>('pdf');
-  const [owner, setOwner] = useState<Owner>(isSuper ? 'all' : 'me');
+  const [owner, setOwner] = useState<Owner>(isMulti ? 'all' : 'me');
   const [picked, setPicked] = useState<Set<number>>(new Set());
   const [q, setQ] = useState('');
   const [busy, setBusy] = useState(false);
@@ -38,10 +39,10 @@ export function ReminderExportModal({ onClose }: { onClose: () => void }) {
   const { data, error, loading } = useLoad(async () => {
     const [rem, us] = await Promise.all([
       call<{ reminders: Reminder[] }>('reminders.list'),
-      isSuper ? call<{ users: User[] }>('users.list') : Promise.resolve({ users: [] as User[] }),
+      isMulti ? call<{ users: User[] }>('users.list') : Promise.resolve({ users: [] as User[] }),
     ]);
     return { reminders: rem.reminders, users: us.users };
-  }, [isSuper]);
+  }, [isMulti]);
   const reminders = data?.reminders || [];
   const users = data?.users || [];
 
@@ -53,13 +54,13 @@ export function ReminderExportModal({ onClose }: { onClose: () => void }) {
   const { rows, ownerText } = useMemo(() => {
     let scope: Reminder[];
     let text: string;
-    if (!isSuper) {
+    if (!isMulti) {
       // Server sudah membatasi reminders.list ke unit kerja user ini
       scope = reminders;
       text = `${displayName(user)}${user.divisionName ? ` (${user.divisionName})` : ''}`;
     } else if (owner === 'me') {
       scope = reminders.filter(r => createdBy(r, user));
-      text = `${displayName(user)} (Superadmin)`;
+      text = `${displayName(user)} (${ROLE_LABEL[user.role]})`;
     } else if (owner === 'pick') {
       const sel = users.filter(u => picked.has(u.id));
       scope = reminders.filter(r => sel.some(u => ownedBy(r, u)));
@@ -72,7 +73,7 @@ export function ReminderExportModal({ onClose }: { onClose: () => void }) {
       .filter(r => matchStatus(status, r))
       .sort((a, b) => a.divisionName.localeCompare(b.divisionName) || String(a.dueDate ?? '9999').localeCompare(String(b.dueDate ?? '9999')) || a.name.localeCompare(b.name, 'id', { numeric: true }));
     return { rows: out, ownerText: text };
-  }, [reminders, users, isSuper, owner, picked, status, user]);
+  }, [reminders, users, isMulti, owner, picked, status, user]);
 
   const toggle = (id: number) => setPicked(s => { const n = new Set(s); if (n.has(id)) n.delete(id); else n.add(id); return n; });
   const allShownPicked = shownUsers.length > 0 && shownUsers.every(u => picked.has(u.id));
@@ -82,7 +83,7 @@ export function ReminderExportModal({ onClose }: { onClose: () => void }) {
     return n;
   });
 
-  const noUser = isSuper && owner === 'pick' && picked.size === 0;
+  const noUser = isMulti && owner === 'pick' && picked.size === 0;
   const run = async () => {
     setErr('');
     setBusy(true);
@@ -118,7 +119,7 @@ export function ReminderExportModal({ onClose }: { onClose: () => void }) {
 
       <div className="field">
         <span className="label">Reminder milik</span>
-        {isSuper ? (
+        {isMulti ? (
           <>
             <div className="seg" role="group" aria-label="Pemilik reminder">
               <button type="button" aria-pressed={owner === 'me'} onClick={() => setOwner('me')}>Saya sendiri</button>
@@ -143,7 +144,7 @@ export function ReminderExportModal({ onClose }: { onClose: () => void }) {
                     <label key={u.id} className="check" style={{ padding: '4px 0' }}>
                       <input type="checkbox" checked={picked.has(u.id)} onChange={() => toggle(u.id)} />
                       <span className="grow">{displayName(u)} <span className="caption">@{u.username}</span></span>
-                      <span className="caption">{u.role === 'SUPERADMIN' ? 'Superadmin' : u.divisionName || '-'}{u.isActive ? '' : ' · nonaktif'}</span>
+                      <span className="caption">{u.role === 'USER' ? u.divisionName || '-' : ROLE_LABEL[u.role]}{u.isActive ? '' : ' · nonaktif'}</span>
                     </label>
                   ))}
                 </div>

@@ -8,7 +8,7 @@ import { Badge, ErrorBox, Switch, useToast } from '../components/ui';
 import { TelegramCard } from './TelegramLink';
 
 export function ProfilePage({ dark, toggleTheme }: { dark: boolean; toggleTheme: () => void }) {
-  const { user, setUser, isSuper } = useSession();
+  const { user, setUser, isSuper, isAdmin } = useSession();
   const toast = useToast();
   const [cur, setCur] = useState('');
   const [next, setNext] = useState('');
@@ -37,8 +37,9 @@ export function ProfilePage({ dark, toggleTheme }: { dark: boolean; toggleTheme:
           <h2>Akun</h2>
           <dl className="kv">
             <dt>Username</dt><dd className="num">{user.username}</dd>
-            <dt>Peran</dt><dd>{isSuper ? <Badge tone="admin">Superadmin</Badge> : <Badge tone="brand">User</Badge>}</dd>
-            {!isSuper && <><dt>Unit kerja</dt><dd>{user.divisionName}</dd></>}
+            <dt>Peran</dt><dd>{isSuper ? <Badge tone="admin">Superadmin</Badge> : isAdmin ? <Badge tone="admin">Admin</Badge> : <Badge tone="brand">User</Badge>}</dd>
+            {isAdmin && <><dt>Unit kerja dikelola</dt><dd>{(user.adminDivisionNames || []).join(', ') || '—'}</dd></>}
+            {!isSuper && !isAdmin && <><dt>Unit kerja</dt><dd>{user.divisionName}</dd></>}
             <dt>Login terakhir</dt><dd>{fmtDateTime(user.lastLoginAt)}</dd>
             <dt>Ganti password</dt><dd>{fmtDateTime(user.passwordChangedAt)}</dd>
           </dl>
@@ -66,7 +67,7 @@ const EMAIL_RE = /^[^\s@,;]+@[^\s@,;]+\.[^\s@,;]+$/;
 
 /** Ubah nama, email akun, dan daftar email yang menerima reminder */
 function AccountForm() {
-  const { user, setUser, isSuper } = useSession();
+  const { user, setUser, isSuper, isAdmin } = useSession();
   const toast = useToast();
   const [name, setName] = useState(user.fullName);
   const [email, setEmail] = useState(user.email);
@@ -124,7 +125,7 @@ function AccountForm() {
             ))}
           </div>
         ) : <div className="help">Belum ada. Email yang ditambahkan di sini ikut menerima reminder.</div>}
-        <div className="help">{isSuper ? 'Sebagai superadmin, email ini menerima reminder dari semua unit kerja.' : `Email ini menerima semua reminder email unit kerja ${user.divisionName}, selain penerima yang diatur di tiap reminder.`} Maksimal 10 email.</div>
+        <div className="help">{isSuper ? 'Sebagai superadmin, email ini menerima reminder dari semua unit kerja.' : isAdmin ? `Sebagai admin, email ini menerima reminder email dari unit kerja yang Anda kelola (${(user.adminDivisionNames || []).join(', ')}).` : `Email ini menerima semua reminder email unit kerja ${user.divisionName}, selain penerima yang diatur di tiap reminder.`} Maksimal 10 email.</div>
         {list.length === 0 && user.email && <div><button type="button" className="btn btn-sm btn-ghost" onClick={() => setList([user.email.toLowerCase()])}><Plus />Pakai email akun ({user.email})</button></div>}
       </div>
       {err && <ErrorBox>{err}</ErrorBox>}

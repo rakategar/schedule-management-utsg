@@ -9,7 +9,7 @@ import { DivisionSelect, ReminderForm } from './Reminders';
 import { TelegramPrompt } from './TelegramLink';
 
 export function HomePage() {
-  const { isSuper, go, user } = useSession();
+  const { isSuper, isMulti, go, user } = useSession();
   const [div, setDiv] = useState('');
   const [creating, setCreating] = useState(false);
   const { data, error, loading, reload } = useLoad(() => call<{ today: string; reminders: Reminder[] }>('reminders.list', { divisionId: div || undefined }), [div]);
@@ -32,9 +32,9 @@ export function HomePage() {
       <div className="page-head">
         <div className="grow">
           <h1>Beranda</h1>
-          <div className="sub">{isSuper ? 'Ringkasan reminder semua unit kerja.' : `Ringkasan reminder unit kerja ${user.divisionName}.`}</div>
+          <div className="sub">{isSuper ? 'Ringkasan reminder semua unit kerja.' : isMulti ? `Ringkasan reminder unit kerja ${(user.adminDivisionNames || []).join(', ')}.` : `Ringkasan reminder unit kerja ${user.divisionName}.`}</div>
         </div>
-        {isSuper && <DivisionSelect value={div} onChange={setDiv} />}
+        {isMulti && <DivisionSelect value={div} onChange={setDiv} />}
         <button className="btn btn-primary" onClick={() => setCreating(true)}><Plus />Reminder baru</button>
       </div>
       {error && <ErrorBox>{error}</ErrorBox>}
@@ -77,12 +77,12 @@ export function HomePage() {
         ) : (
           <div className="table-wrap">
             <table className="data">
-              <thead><tr><th>Nama</th>{isSuper && <th>Unit kerja</th>}<th>Jatuh tempo</th><th>Status</th><th>Provider</th></tr></thead>
+              <thead><tr><th>Nama</th>{isMulti && <th>Unit kerja</th>}<th>Jatuh tempo</th><th>Status</th><th>Provider</th></tr></thead>
               <tbody>
                 {(loading ? [] : upcoming).map(r => (
                   <tr key={r.uid} className={`clickable ${r.daysLeft != null && r.daysLeft <= 0 ? 'is-expired' : ''}`} onClick={() => go(`reminder?q=${encodeURIComponent(r.uid)}`)}>
                     <td><div className="cell-title">{r.name}</div><div className="cell-sub">{r.category || '—'}</div></td>
-                    {isSuper && <td>{r.divisionName}</td>}
+                    {isMulti && <td>{r.divisionName}</td>}
                     <td className="num">{fmtDate(r.dueDate)}</td>
                     <td><StatusBadge r={r} /></td>
                     <td className="muted">{r.provider || '—'}</td>

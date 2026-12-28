@@ -43,7 +43,7 @@ export function ActivityLogPage() {
 
   return (
     <>
-      <div className="page-head"><div className="grow"><h1>Log aktivitas</h1><div className="sub">Jejak login dan setiap perubahan data, lengkap dengan perangkat dan IP. Hanya terlihat oleh superadmin.</div></div>
+      <div className="page-head"><div className="grow"><h1>Log aktivitas</h1><div className="sub">Jejak login dan setiap perubahan data, lengkap dengan perangkat dan IP. Superadmin melihat semua; admin hanya unit kerja yang dikelolanya.</div></div>
         <button className="btn" onClick={reload}><RefreshCw />Muat ulang</button></div>
       {error && <ErrorBox>{error}</ErrorBox>}
       <div className="panel">
@@ -71,7 +71,7 @@ export function ActivityLogPage() {
                 {rows.map(l => (
                   <tr key={l.id} className="clickable" onClick={() => setDetail(l)}>
                     <td className="num small" style={{ whiteSpace: 'nowrap' }}>{fmtDateTime(l.at)}</td>
-                    <td><div className="cell-title">{l.username || '—'}</div><div className="cell-sub">{l.role === 'SUPERADMIN' ? 'Superadmin' : l.role ? 'User' : 'Tidak dikenal'}</div></td>
+                    <td><div className="cell-title">{l.username || '—'}</div><div className="cell-sub">{l.role === 'SUPERADMIN' ? 'Superadmin' : l.role === 'ADMIN' ? 'Admin' : l.role ? 'User' : 'Tidak dikenal'}</div></td>
                     <td>{l.divisionName || '—'}</td>
                     <td>{actionBadge(l.action)}</td>
                     <td className="small num">{l.entityId || '—'}</td>

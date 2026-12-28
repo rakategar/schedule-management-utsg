@@ -1,4 +1,6 @@
-export type Role = 'SUPERADMIN' | 'USER';
+export type Role = 'SUPERADMIN' | 'ADMIN' | 'USER';
+
+export const ROLE_LABEL: Record<Role, string> = { SUPERADMIN: 'Superadmin', ADMIN: 'Admin', USER: 'User' };
 
 export interface User {
   id: number;
@@ -18,6 +20,9 @@ export interface User {
   telegram: TelegramAccount | null;
   /** Email pribadi yang ikut menerima reminder unit kerja */
   reminderEmails: string[];
+  /** Khusus ADMIN: unit kerja yang ditangani */
+  adminDivisionIds?: number[];
+  adminDivisionNames?: string[];
 }
 
 export interface TelegramAccount { username: string; name: string; linkedAt?: string | null; }
@@ -26,7 +31,7 @@ export interface DivisionRef { id: number; code: string; name: string; isActive:
 
 export interface Division {
   id: number; code: string; name: string; telegramChatId: string; defaultRecipients: string;
-  isActive: boolean; userCount: number; reminderCount: number; createdAt: string | null; updatedAt: string | null;
+  isActive: boolean; userCount: number; adminCount?: number; reminderCount: number; createdAt: string | null; updatedAt: string | null;
 }
 
 export type Preset = 'STANDAR' | 'KETAT' | 'PANJANG' | 'CUSTOM';

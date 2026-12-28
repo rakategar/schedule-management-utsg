@@ -34,7 +34,7 @@ const FILTERS: { key: string; label: string; test: (r: Reminder) => boolean }[] 
 type SortKey = 'dueDate' | 'name' | 'divisionName';
 
 export function RemindersPage({ params }: { params: URLSearchParams }) {
-  const { isSuper } = useSession();
+  const { isMulti } = useSession();
   const toast = useToast();
   const [filter, setFilter] = useState(params.get('f') || 'semua');
   const [q, setQ] = useState(params.get('q') || '');
@@ -108,7 +108,7 @@ export function RemindersPage({ params }: { params: URLSearchParams }) {
             <option value="">Semua kategori</option>
             {categories.map(c => <option key={c}>{c}</option>)}
           </select>
-          {isSuper && <DivisionSelect value={div} onChange={setDiv} />}
+          {isMulti && <DivisionSelect value={div} onChange={setDiv} />}
           <span className="spacer" />
           <span className="caption num">{rows.length} baris</span>
         </div>
@@ -117,11 +117,11 @@ export function RemindersPage({ params }: { params: URLSearchParams }) {
           <table className="data">
             <thead><tr>
               <SortTh k="name">Nama</SortTh>
-              {isSuper && <SortTh k="divisionName">Unit kerja</SortTh>}
+              {isMulti && <SortTh k="divisionName">Unit kerja</SortTh>}
               <SortTh k="dueDate">Jatuh tempo</SortTh>
               <th>Status</th><th>Pengingat</th><th>Channel</th><th aria-label="Aksi" />
             </tr></thead>
-            {loading ? <SkeletonRows cols={isSuper ? 7 : 6} /> : (
+            {loading ? <SkeletonRows cols={isMulti ? 7 : 6} /> : (
               <tbody>
                 {rows.map(r => (
                   <tr key={r.uid} className={r.status === 'ACTIVE' && r.daysLeft != null && r.daysLeft <= 0 ? 'is-expired' : ''}>
@@ -129,7 +129,7 @@ export function RemindersPage({ params }: { params: URLSearchParams }) {
                       <div className="cell-title">{r.name}{r.isRecurring && <Repeat size={12} style={{ marginLeft: 6, verticalAlign: -1 }} aria-label="Berulang" />}</div>
                       <div className="cell-sub">{[r.category, r.provider].filter(Boolean).join(' · ') || '—'}</div>
                     </td>
-                    {isSuper && <td>{r.divisionName}</td>}
+                    {isMulti && <td>{r.divisionName}</td>}
                     <td className="num" style={{ whiteSpace: 'nowrap' }}>{fmtDate(r.dueDate)}</td>
                     <td><StatusBadge r={r} /></td>
                     <td className="small" style={{ whiteSpace: 'nowrap' }}>{summarizeDays(r.reminderDays)}<div className="cell-sub">{presetLabel(r.preset)}</div></td>
@@ -145,7 +145,7 @@ export function RemindersPage({ params }: { params: URLSearchParams }) {
           {rows.map(r => (
             <div key={r.uid} className={`rcard ${r.status === 'ACTIVE' && r.daysLeft != null && r.daysLeft <= 0 ? 'is-expired' : ''}`}>
               <div className="row"><div className="cell-title grow">{r.name}</div><StatusBadge r={r} /></div>
-              <div className="cell-sub">{[isSuper && r.divisionName, r.category, r.provider].filter(Boolean).join(' · ')}</div>
+              <div className="cell-sub">{[isMulti && r.divisionName, r.category, r.provider].filter(Boolean).join(' · ')}</div>
               <div className="row small"><span className="num">Jatuh tempo {fmtDate(r.dueDate)}</span><span className="spacer" /><Channels r={r} />
                 <RowMenu r={r} onEdit={() => setEditing(r)} onHistory={() => setHistory(r)} onAct={k => { setReason(''); setConfirm({ kind: k, r }); }} /></div>
             </div>
@@ -255,10 +255,10 @@ function RowMenu({ r, onEdit, onHistory, onAct }: { r: Reminder; onEdit: () => v
 
 // ===== Form tambah / ubah reminder =====
 export function ReminderForm({ initial, defaultDivision, onClose, onSaved }: { initial?: Reminder; defaultDivision?: string; onClose: () => void; onSaved: () => void }) {
-  const { isSuper, divisions, user } = useSession();
+  const { isMulti, divisions, user } = useSession();
   const toast = useToast();
   const [f, setF] = useState(() => ({
-    divisionId: String(initial?.divisionId ?? (defaultDivision || (isSuper ? '' : user.divisionId ?? ''))),
+    divisionId: String(initial?.divisionId ?? (defaultDivision || (isMulti ? '' : user.divisionId ?? ''))),
     name: initial?.name ?? '', category: initial?.category ?? '', provider: initial?.provider ?? '', description: initial?.description ?? '',
     dueDate: initial?.dueDate ?? addDays(todayJkt(), 30),
     preset: (initial?.preset ?? 'STANDAR') as Preset, reminderDays: initial?.reminderDays ?? upcomingPresetDays('STANDAR', addDays(todayJkt(), 30)),
@@ -286,13 +286,13 @@ export function ReminderForm({ initial, defaultDivision, onClose, onSaved }: { i
     if (!f.dueDate) return setErr('Tanggal jatuh tempo wajib diisi.');
     if (!f.reminderDays.length) return setErr('Pilih minimal satu hari pengingat.');
     if (!f.channelEmail && !f.channelTelegram) return setErr('Pilih minimal satu channel: Email atau Telegram.');
-    if (isSuper && !f.divisionId) return setErr('Pilih unit kerja pemilik reminder.');
+    if (isMulti && !f.divisionId) return setErr('Pilih unit kerja pemilik reminder.');
     setBusy(true);
     const payload = {
       name: f.name, category: f.category, provider: f.provider, description: f.description, dueDate: f.dueDate,
       preset: f.preset, reminderDays: f.reminderDays, channelEmail: f.channelEmail, channelTelegram: f.channelTelegram,
       recipients: f.recipients, isRecurring: f.isRecurring, recurrenceType: f.isRecurring ? f.recurrenceType : 'NONE',
-      ...(isSuper ? { divisionId: Number(f.divisionId) } : {}),
+      ...(isMulti ? { divisionId: Number(f.divisionId) } : {}),
     };
     try {
       if (initial) await call('reminders.update', { ...payload, uid: initial.uid, expectedVersion: initial.version, note: f.note || undefined });
@@ -309,7 +309,7 @@ export function ReminderForm({ initial, defaultDivision, onClose, onSaved }: { i
     </>}>
       <div className="form-grid">
         <div className="field full"><label className="req" htmlFor="rn">Nama tugas</label><input id="rn" className="input" value={f.name} onChange={e => set('name', e.target.value)} placeholder="Misal: Perpanjangan lisensi Fortinet" maxLength={200} /></div>
-        {isSuper && (
+        {isMulti && (
           <div className="field"><label className="req" htmlFor="rd">Unit kerja</label>
             <select id="rd" className="select" value={f.divisionId} onChange={e => set('divisionId', e.target.value)}>
               <option value="">Pilih unit kerja…</option>
