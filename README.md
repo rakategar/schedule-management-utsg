@@ -39,3 +39,14 @@ Aktif → **Diproses** → Selesai. Reminder yang sedang diproses tetap diingatk
 3. Tekan **Impor**. Hanya baris yang siap yang disimpan; baris yang salah atau duplikat dilewati.
 
 Fitur ini membutuhkan workflow n8n versi "Status Diproses dan impor Excel" atau yang lebih baru.
+
+## Aplikasi (PWA) dan notifikasi
+
+- **Pasang:** Profil → Aplikasi → **Pasang aplikasi**, atau lewat menu browser. Di iPhone dan iPad: Safari → Bagikan → Tambah ke Layar Utama.
+- **Notifikasi:** Profil → Notifikasi. Berlaku per perangkat (maksimal 10 per akun). Di iPhone dan iPad, notifikasi hanya tersedia dari aplikasi yang sudah dipasang.
+- **Penerima dan jadwal** sama dengan reminder email: pengguna menerima reminder unit kerjanya, admin menerima unit kerja yang dikelolanya, superadmin menerima semuanya. Reminder yang hanya memakai Telegram tidak mengirim notifikasi.
+- Keluar dari akun mematikan notifikasi di perangkat itu. Ganti atau reset password mematikan notifikasi di perangkat lain.
+- Kunci server (VAPID) dibuat otomatis dan disimpan di `NR_Settings`, baris `VAPID_KEYS`. Jangan dihapus atau dibagikan: kalau hilang, semua perangkat harus mendaftar ulang.
+- `sw/sw.js` diproses `vite.config.ts` menjadi `/sw.js`. Hanya berkas aplikasi yang disimpan untuk offline; data API tidak disimpan.
+
+Fitur ini membutuhkan HTTPS dan workflow n8n versi "PWA: notifikasi push" atau yang lebih baru.

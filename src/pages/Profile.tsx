@@ -5,6 +5,7 @@ import { fmtDateTime } from '../lib/format';
 import type { User } from '../lib/types';
 import { useSession } from '../session';
 import { Badge, ErrorBox, Switch, useToast } from '../components/ui';
+import { InstallCard, PushCard } from './AppCards';
 import { TelegramCard } from './TelegramLink';
 
 export function ProfilePage({ dark, toggleTheme }: { dark: boolean; toggleTheme: () => void }) {
@@ -31,7 +32,7 @@ export function ProfilePage({ dark, toggleTheme }: { dark: boolean; toggleTheme:
 
   return (
     <>
-      <div className="page-head"><div><h1>Profil</h1><div className="sub">Data akun dan keamanan login Anda.</div></div></div>
+      <div className="page-head"><div><h1>Profil</h1><div className="sub">Data akun, keamanan login, aplikasi, dan notifikasi.</div></div></div>
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(300px, 1fr))', gap: 16, alignItems: 'start' }}>
         <div className="panel panel-pad stack">
           <h2>Akun</h2>
@@ -57,6 +58,8 @@ export function ProfilePage({ dark, toggleTheme }: { dark: boolean; toggleTheme:
           {err && <ErrorBox>{err}</ErrorBox>}
           <div><button className="btn btn-primary" disabled={busy || !cur || !next || !again}>{busy ? 'Menyimpan…' : 'Ganti password'}</button></div>
         </form>
+        <InstallCard />
+        <PushCard />
         <TelegramCard />
       </div>
     </>

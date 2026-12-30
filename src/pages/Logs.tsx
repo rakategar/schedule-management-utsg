@@ -15,6 +15,7 @@ const ACTIONS: Record<string, { label: string; tone: 'fresh' | 'watch' | 'critic
   USER_CREATE: { label: 'Tambah user', tone: 'admin' }, USER_UPDATE: { label: 'Ubah user', tone: 'admin' }, USER_DELETE: { label: 'Hapus user', tone: 'expired' },
   USER_PASSWORD_RESET: { label: 'Reset password user', tone: 'admin' }, USER_UNLOCK: { label: 'Buka kunci user', tone: 'admin' },
   BROADCAST: { label: 'Broadcast email', tone: 'admin' }, SETTING_UPDATE: { label: 'Ubah pengaturan', tone: 'admin' },
+  PUSH_ENABLE: { label: 'Notifikasi diaktifkan', tone: 'fresh' }, PUSH_DISABLE: { label: 'Notifikasi dimatikan', tone: 'neutral' },
 };
 const actionBadge = (a: string) => { const x = ACTIONS[a] || { label: a, tone: 'neutral' as const }; return <Badge tone={x.tone}>{x.label}</Badge>; };
 
@@ -112,7 +113,7 @@ export function NotificationLogPage() {
   const rows = data?.logs || [];
   return (
     <>
-      <div className="page-head"><div className="grow"><h1>Log notifikasi</h1><div className="sub">Riwayat email dan pesan Telegram yang dikirim scheduler setiap pukul 09.00 WIB.</div></div>
+      <div className="page-head"><div className="grow"><h1>Log notifikasi</h1><div className="sub">Riwayat email, notifikasi aplikasi, dan pesan Telegram yang dikirim scheduler setiap pukul 09.00 WIB.</div></div>
         <button className="btn" onClick={reload}><RefreshCw />Muat ulang</button></div>
       {error && <ErrorBox>{error}</ErrorBox>}
       <div className="panel">
@@ -134,7 +135,7 @@ export function NotificationLogPage() {
                     <td className="num small" style={{ whiteSpace: 'nowrap' }}>{fmtDateTime(l.at)}</td>
                     <td><div className="cell-title">{l.name}</div><div className="cell-sub num">{l.uid}</div></td>
                     <td>{l.divisionName || '—'}</td>
-                    <td>{l.channel === 'EMAIL' ? 'Email' : 'Telegram'}</td>
+                    <td>{l.channel === 'EMAIL' ? 'Email' : l.channel === 'PUSH' ? 'Notifikasi' : 'Telegram'}</td>
                     <td className="small" style={{ maxWidth: 260 }}>{l.recipient || '—'}</td>
                     <td className="r num">{l.daysRemaining}</td>
                     <td>{l.status === 'SENT' ? <Badge tone="fresh">Terkirim</Badge> : l.status === 'FAILED' ? <Badge tone="expired" title={l.error}>Gagal</Badge> : <Badge title={l.error}>Dilewati</Badge>}

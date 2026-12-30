@@ -33,7 +33,7 @@ export function SettingsPage() {
           <div className="panel panel-pad stack" style={{ boxShadow: `inset 3px 0 0 ${sched ? 'var(--fresh)' : 'var(--watch)'}` }}>
             <div className="row"><Clock size={18} /><h2 className="grow">Pengiriman otomatis 09.00 WIB</h2>
               <Switch checked={sched} onChange={v => setConfirmSched(v)} label="Aktifkan scheduler" /></div>
-            <p className="muted" style={{ margin: 0 }}>{sched ? 'Aktif. Setiap hari pukul 09.00 WIB (ditambah jeda acak 1–7 menit), reminder yang jatuh pada hari pengingatnya dikirim lewat email dan Telegram.' : 'Mati. Tidak ada email atau pesan Telegram yang dikirim dari sistem baru.'}</p>
+            <p className="muted" style={{ margin: 0 }}>{sched ? 'Aktif. Setiap hari pukul 09.00 WIB (ditambah jeda acak 1–7 menit), reminder yang jatuh pada hari pengingatnya dikirim lewat email dan Telegram. Reminder yang dikirim lewat email juga muncul sebagai notifikasi di perangkat yang mengaktifkannya.' : 'Mati. Tidak ada email, notifikasi, atau pesan Telegram yang dikirim dari sistem baru.'}</p>
             {!sched && <div className="alert alert-warn"><AlertTriangle />Sebelum menyalakan, nonaktifkan workflow lama "Reminder - Schedule" di n8n supaya reminder tidak terkirim dua kali.</div>}
             <div className="caption">Terakhir diubah {fmtDateTime(map.SCHEDULER_ENABLED?.updatedAt)}{map.SCHEDULER_ENABLED?.updatedBy ? ` oleh ${map.SCHEDULER_ENABLED.updatedBy}` : ''}</div>
           </div>

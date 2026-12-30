@@ -2,7 +2,8 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   Bell, Building2, ChevronDown, FileClock, Home, LayoutGrid, LogOut, Mail, Moon, Send, Settings as SettingsIcon, Sun, User as UserIcon, Users as UsersIcon, Loader2,
 } from 'lucide-react';
-import { auth, call } from './lib/api';
+import { ApiError, auth, call } from './lib/api';
+import { dropPush, syncPush } from './lib/push';
 import { fmtLongToday, initials } from './lib/format';
 import type { DivisionRef, Session, User } from './lib/types';
 import { DEFAULT_TELEGRAM_BOT, SessionCtx, type SessionValue } from './session';
@@ -53,6 +54,7 @@ export default function App() {
   const [divisions, setDivisions] = useState<DivisionRef[]>([]);
   const [telegramBot, setTelegramBot] = useState(DEFAULT_TELEGRAM_BOT);
   const [booting, setBooting] = useState(!!auth.token);
+  const [offline, setOffline] = useState(false);
   const [route, setRoute] = useState<Route>(parseHash);
 
   useEffect(() => {
@@ -64,16 +66,25 @@ export default function App() {
   const logoutLocal = useCallback(() => { auth.setToken(null); setUser(null); }, []);
   useEffect(() => { auth.onUnauthorized(logoutLocal); }, [logoutLocal]);
 
-  useEffect(() => {
+  const boot = useCallback(() => {
     if (!auth.token) return;
     call<Omit<Session, 'token'>>('auth.me')
-      .then(r => { setUser(r.user); setDivisions(r.divisions); setTelegramBot(r.telegramBot || DEFAULT_TELEGRAM_BOT); })
-      .catch(() => auth.setToken(null))
+      .then(r => { setUser(r.user); setDivisions(r.divisions); setTelegramBot(r.telegramBot || DEFAULT_TELEGRAM_BOT); setOffline(false); })
+      // Tidak ada koneksi bukan berarti sesi berakhir: aplikasi yang dibuka saat offline tetap login
+      .catch(e => { if ((e as ApiError).status === 0) setOffline(true); else { auth.setToken(null); setOffline(false); } })
       .finally(() => setBooting(false));
   }, []);
+  useEffect(boot, [boot]);
+  useEffect(() => {
+    if (!offline) return;
+    window.addEventListener('online', boot);
+    const timer = setInterval(boot, 10000); // tanda "online" bisa datang sebelum jaringan benar-benar siap
+    return () => { window.removeEventListener('online', boot); clearInterval(timer); };
+  }, [offline, boot]);
 
   const onLogin = (s: Session) => { setUser(s.user); setDivisions(s.divisions); setTelegramBot(s.telegramBot || DEFAULT_TELEGRAM_BOT); if (!window.location.hash) window.location.hash = '#/beranda'; };
   const logout = useCallback(async () => {
+    await dropPush(); // notifikasi akun ini tidak boleh tertinggal di perangkat
     try { await call('auth.logout'); } catch { /* sesi mungkin sudah berakhir */ }
     logoutLocal();
   }, [logoutLocal]);
@@ -84,6 +95,17 @@ export default function App() {
   }, []);
 
   if (booting) return <div style={{ display: 'grid', placeItems: 'center', minHeight: '100vh' }}><Loader2 className="spin" /></div>;
+
+  if (offline && !user) return (
+    <div style={{ display: 'grid', placeItems: 'center', minHeight: '100vh', padding: 24 }}>
+      <div className="panel panel-pad stack" style={{ maxWidth: 380, textAlign: 'center', justifyItems: 'center' }}>
+        <img src="/logo-usg.png" alt="UTSG" width={104} height={48} style={{ margin: '0 auto' }} />
+        <h1 style={{ fontSize: 20 }}>Tidak ada koneksi</h1>
+        <p className="muted" style={{ margin: 0 }}>Reminder UTSG perlu internet untuk mengambil data terbaru. Halaman terbuka lagi sendiri begitu koneksi kembali.</p>
+        <div><button className="btn btn-primary" onClick={boot}>Coba lagi</button></div>
+      </div>
+    </div>
+  );
 
   return (
     <ToastProvider>
@@ -103,6 +125,8 @@ function Shell({ user, divisions, telegramBot, setUser, logout, refresh, route }
   const go = useCallback((r: string) => { window.location.hash = '#/' + r; }, []);
   const value = useMemo<SessionValue>(() => ({ user, divisions, isSuper, isAdmin, isMulti, setUser, logout, go, refresh, telegramBot }), [user, divisions, isSuper, isAdmin, isMulti, setUser, logout, go, refresh, telegramBot]);
   const theme = useTheme();
+  // Ganti password mencabut langganan notifikasi di semua perangkat; perangkat yang dipakai ini langsung didaftarkan lagi
+  useEffect(() => { void syncPush(user.id); }, [user.id, user.passwordChangedAt]);
   const [menu, setMenu] = useState(false);
   const menuRef = useRef<HTMLDivElement>(null);
   useEffect(() => {
