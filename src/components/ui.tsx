@@ -1,5 +1,5 @@
 import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from 'react';
-import { AlertTriangle, CheckCircle2, Inbox, X } from 'lucide-react';
+import { AlertTriangle, CheckCircle2, Inbox, LoaderCircle, X } from 'lucide-react';
 import { freshness, type Fresh } from '../lib/format';
 import type { Reminder } from '../lib/types';
 
@@ -9,11 +9,14 @@ export function Badge({ tone = 'neutral', children, dot = true, title }: { tone?
 
 export function StatusBadge({ r }: { r: Pick<Reminder, 'status' | 'daysLeft'> }) {
   const f = freshness(r);
-  return (
+  const badge = (
     <span className={`badge b-${f.key}`} aria-label={`${f.label} ${f.detail}`.trim()}>
       <span className="dot" aria-hidden />{f.label}{f.detail && <span className="num" style={{ fontWeight: 400 }}>{f.detail}</span>}
     </span>
   );
+  // Sedang diproses: sisa hari tetap terlihat karena jatuh temponya masih berjalan
+  if (r.status !== 'IN_PROGRESS') return badge;
+  return <span className="row wrap" style={{ gap: 4 }}><span className="badge b-brand"><LoaderCircle size={12} aria-hidden />Diproses</span>{badge}</span>;
 }
 
 export function Modal({ title, onClose, children, footer, size }: { title: ReactNode; onClose: () => void; children: ReactNode; footer?: ReactNode; size?: 'lg' }) {

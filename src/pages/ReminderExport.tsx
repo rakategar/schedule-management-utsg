@@ -114,7 +114,7 @@ export function ReminderExportModal({ onClose }: { onClose: () => void }) {
             <button key={s} type="button" aria-pressed={status === s} onClick={() => setStatus(s)}>{s === 'all' ? 'Semua' : STATUS_LABEL[s]}</button>
           ))}
         </div>
-        <div className="help">On going = aktif dan dijeda. Done = sudah ditandai selesai.</div>
+        <div className="help">On going = aktif, diproses, dan dijeda. Done = sudah ditandai selesai.</div>
       </div>
 
       <div className="field">

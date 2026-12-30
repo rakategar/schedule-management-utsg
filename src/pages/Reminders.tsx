@@ -1,15 +1,16 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import {
-  ArrowDown, ArrowUp, Bell, CheckCircle2, History, Mail, MoreHorizontal, Pause, Pencil, Play, Plus, Printer, Repeat, Search, Send, Trash2,
+  ArrowDown, ArrowUp, Bell, CheckCircle2, FileSpreadsheet, History, LoaderCircle, Mail, MoreHorizontal, Pause, Pencil, Play, Plus, Printer, Repeat, Search, Send, Trash2, Undo2,
 } from 'lucide-react';
 import { call } from '../lib/api';
-import { PRESETS, addDays, upcomingPresetDays, daysBetween, fmtDate, fmtDateTime, presetLabel, summarizeDays, todayJkt } from '../lib/format';
+import { PRESETS, addDays, upcomingPresetDays, daysBetween, fmtDate, fmtDateTime, isOpen, presetLabel, summarizeDays, todayJkt } from '../lib/format';
 import type { Preset, Recurrence, Reminder } from '../lib/types';
 import { useSession } from '../session';
 import { Confirm, Drawer, Empty, ErrorBox, Modal, SkeletonRows, StatusBadge, useLoad, useToast } from '../components/ui';
 import { MultiDatePicker } from '../components/MultiDatePicker';
 import { ReminderExportModal } from './ReminderExport';
+import { ReminderImportModal } from './ReminderImport';
 
 export function DivisionSelect({ value, onChange, all = true }: { value: string; onChange: (v: string) => void; all?: boolean }) {
   const { divisions } = useSession();
@@ -23,14 +24,16 @@ export function DivisionSelect({ value, onChange, all = true }: { value: string;
 
 const FILTERS: { key: string; label: string; test: (r: Reminder) => boolean }[] = [
   { key: 'semua', label: 'Semua aktif', test: r => r.status !== 'COMPLETED' },
-  { key: 'hari-ini', label: 'Hari ini', test: r => r.status === 'ACTIVE' && r.daysLeft === 0 },
-  { key: '7', label: '≤ 7 hari', test: r => r.status === 'ACTIVE' && r.daysLeft != null && r.daysLeft >= 0 && r.daysLeft <= 7 },
-  { key: '30', label: '≤ 30 hari', test: r => r.status === 'ACTIVE' && r.daysLeft != null && r.daysLeft >= 0 && r.daysLeft <= 30 },
-  { key: 'lewat', label: 'Lewat', test: r => r.status === 'ACTIVE' && r.daysLeft != null && r.daysLeft < 0 },
+  { key: 'hari-ini', label: 'Hari ini', test: r => isOpen(r) && r.daysLeft === 0 },
+  { key: '7', label: '≤ 7 hari', test: r => isOpen(r) && r.daysLeft != null && r.daysLeft >= 0 && r.daysLeft <= 7 },
+  { key: '30', label: '≤ 30 hari', test: r => isOpen(r) && r.daysLeft != null && r.daysLeft >= 0 && r.daysLeft <= 30 },
+  { key: 'lewat', label: 'Lewat', test: r => isOpen(r) && r.daysLeft != null && r.daysLeft < 0 },
+  { key: 'proses', label: 'Diproses', test: r => r.status === 'IN_PROGRESS' },
   { key: 'jeda', label: 'Dijeda', test: r => r.status === 'PAUSED' },
   { key: 'selesai', label: 'Selesai', test: r => r.status === 'COMPLETED' },
 ];
 
+type ActKind = 'delete' | 'complete' | 'process' | 'unprocess' | 'pause' | 'resume';
 type SortKey = 'dueDate' | 'name' | 'divisionName';
 
 export function RemindersPage({ params }: { params: URLSearchParams }) {
@@ -43,9 +46,10 @@ export function RemindersPage({ params }: { params: URLSearchParams }) {
   const [sort, setSort] = useState<{ key: SortKey; dir: 1 | -1 }>({ key: 'dueDate', dir: 1 });
   const [editing, setEditing] = useState<Reminder | 'new' | null>(null);
   const [history, setHistory] = useState<Reminder | null>(null);
-  const [confirm, setConfirm] = useState<{ kind: 'delete' | 'complete' | 'pause' | 'resume'; r: Reminder } | null>(null);
+  const [confirm, setConfirm] = useState<{ kind: ActKind; r: Reminder } | null>(null);
   const [reason, setReason] = useState('');
   const [printing, setPrinting] = useState(false);
+  const [importing, setImporting] = useState(false);
 
   useEffect(() => { setFilter(params.get('f') || 'semua'); setQ(params.get('q') || ''); if (params.get('d')) setDiv(params.get('d')!); }, [params]);
 
@@ -69,12 +73,13 @@ export function RemindersPage({ params }: { params: URLSearchParams }) {
 
   const counts = useMemo(() => Object.fromEntries(FILTERS.map(f => [f.key, all.filter(f.test).length])), [all]);
 
-  const act = async (kind: 'delete' | 'complete' | 'pause' | 'resume', r: Reminder) => {
+  const act = async (kind: ActKind, r: Reminder) => {
     if (kind === 'delete') await call('reminders.delete', { uid: r.uid, expectedVersion: r.version, reason });
     if (kind === 'complete') await call('reminders.complete', { uid: r.uid, expectedVersion: r.version });
+    if (kind === 'process') await call('reminders.setStatus', { uid: r.uid, expectedVersion: r.version, status: 'IN_PROGRESS' });
     if (kind === 'pause') await call('reminders.setStatus', { uid: r.uid, expectedVersion: r.version, status: 'PAUSED' });
-    if (kind === 'resume') await call('reminders.setStatus', { uid: r.uid, expectedVersion: r.version, status: 'ACTIVE' });
-    toast({ delete: 'Reminder dihapus', complete: r.isRecurring ? 'Ditandai selesai, jatuh tempo berikutnya sudah dijadwalkan' : 'Ditandai selesai', pause: 'Reminder dijeda', resume: 'Reminder diaktifkan lagi' }[kind]);
+    if (kind === 'resume' || kind === 'unprocess') await call('reminders.setStatus', { uid: r.uid, expectedVersion: r.version, status: 'ACTIVE' });
+    toast({ delete: 'Reminder dihapus', complete: r.isRecurring ? 'Ditandai selesai, jatuh tempo berikutnya sudah dijadwalkan' : 'Ditandai selesai', process: 'Ditandai sedang diproses', unprocess: 'Proses dibatalkan', pause: 'Reminder dijeda', resume: 'Reminder diaktifkan lagi' }[kind]);
     reload();
   };
 
@@ -86,8 +91,9 @@ export function RemindersPage({ params }: { params: URLSearchParams }) {
 
   return (
     <>
-      <div className="page-head">
+      <div className="page-head is-stacked">
         <div className="grow"><h1>Reminder</h1><div className="sub">Daftar tugas yang harus diselesaikan sebelum jatuh tempo.</div></div>
+        <button className="btn" onClick={() => setImporting(true)}><FileSpreadsheet />Impor Excel</button>
         <button className="btn" onClick={() => setPrinting(true)}><Printer />Cetak</button>
         <button className="btn btn-primary" onClick={() => setEditing('new')}><Plus />Reminder baru</button>
       </div>
@@ -124,7 +130,7 @@ export function RemindersPage({ params }: { params: URLSearchParams }) {
             {loading ? <SkeletonRows cols={isMulti ? 7 : 6} /> : (
               <tbody>
                 {rows.map(r => (
-                  <tr key={r.uid} className={r.status === 'ACTIVE' && r.daysLeft != null && r.daysLeft <= 0 ? 'is-expired' : ''}>
+                  <tr key={r.uid} className={isOpen(r) && r.daysLeft != null && r.daysLeft <= 0 ? 'is-expired' : ''}>
                     <td style={{ minWidth: 240 }}>
                       <div className="cell-title">{r.name}{r.isRecurring && <Repeat size={12} style={{ marginLeft: 6, verticalAlign: -1 }} aria-label="Berulang" />}</div>
                       <div className="cell-sub">{[r.category, r.provider].filter(Boolean).join(' · ') || '—'}</div>
@@ -143,7 +149,7 @@ export function RemindersPage({ params }: { params: URLSearchParams }) {
         </div>
         <div className="cards">
           {rows.map(r => (
-            <div key={r.uid} className={`rcard ${r.status === 'ACTIVE' && r.daysLeft != null && r.daysLeft <= 0 ? 'is-expired' : ''}`}>
+            <div key={r.uid} className={`rcard ${isOpen(r) && r.daysLeft != null && r.daysLeft <= 0 ? 'is-expired' : ''}`}>
               <div className="row"><div className="cell-title grow">{r.name}</div><StatusBadge r={r} /></div>
               <div className="cell-sub">{[isMulti && r.divisionName, r.category, r.provider].filter(Boolean).join(' · ')}</div>
               <div className="row small"><span className="num">Jatuh tempo {fmtDate(r.dueDate)}</span><span className="spacer" /><Channels r={r} />
@@ -159,19 +165,22 @@ export function RemindersPage({ params }: { params: URLSearchParams }) {
 
       {editing && <ReminderForm initial={editing === 'new' ? undefined : editing} defaultDivision={div} onClose={() => setEditing(null)} onSaved={() => { setEditing(null); reload(); }} />}
       {history && <HistoryDrawer r={history} onClose={() => setHistory(null)} />}
+      {importing && <ReminderImportModal onClose={() => setImporting(false)} onImported={reload} />}
       {printing && <ReminderExportModal onClose={() => setPrinting(false)} />}
       {confirm && (
         <Confirm
-          title={{ delete: 'Hapus reminder?', complete: 'Tandai selesai?', pause: 'Jeda reminder?', resume: 'Aktifkan lagi?' }[confirm.kind]}
+          title={{ delete: 'Hapus reminder?', complete: 'Tandai selesai?', process: 'Tandai diproses?', unprocess: 'Batalkan proses?', pause: 'Jeda reminder?', resume: 'Aktifkan lagi?' }[confirm.kind]}
           message={{
             delete: <>Reminder <b>{confirm.r.name}</b> tidak akan dikirim lagi. Datanya tetap tersimpan untuk audit dan bisa dilihat superadmin.</>,
             complete: confirm.r.isRecurring
               ? <>Tugas <b>{confirm.r.name}</b> ditandai selesai. Karena berulang ({confirm.r.recurrenceType === 'MONTHLY' ? 'bulanan' : 'tahunan'}), jatuh tempo digeser ke periode berikutnya.</>
               : <>Tugas <b>{confirm.r.name}</b> ditandai selesai dan pengingat berhenti dikirim.</>,
+            process: <>Tugas <b>{confirm.r.name}</b> ditandai sedang diproses. Pengingat tetap dikirim sampai ditandai selesai.</>,
+            unprocess: <>Tugas <b>{confirm.r.name}</b> kembali ke status aktif (belum diproses).</>,
             pause: <>Pengingat untuk <b>{confirm.r.name}</b> berhenti dikirim sampai diaktifkan lagi.</>,
             resume: <>Pengingat untuk <b>{confirm.r.name}</b> akan dikirim lagi sesuai jadwal.</>,
           }[confirm.kind]}
-          confirmLabel={{ delete: 'Hapus reminder', complete: 'Tandai selesai', pause: 'Jeda', resume: 'Aktifkan' }[confirm.kind]}
+          confirmLabel={{ delete: 'Hapus reminder', complete: 'Tandai selesai', process: 'Tandai diproses', unprocess: 'Batalkan proses', pause: 'Jeda', resume: 'Aktifkan' }[confirm.kind]}
           danger={confirm.kind === 'delete'}
           onConfirm={() => act(confirm.kind, confirm.r)}
           onClose={() => setConfirm(null)}>
@@ -193,7 +202,7 @@ function Channels({ r }: { r: Reminder }) {
   );
 }
 
-function RowMenu({ r, onEdit, onHistory, onAct }: { r: Reminder; onEdit: () => void; onHistory: () => void; onAct: (k: 'delete' | 'complete' | 'pause' | 'resume') => void }) {
+function RowMenu({ r, onEdit, onHistory, onAct }: { r: Reminder; onEdit: () => void; onHistory: () => void; onAct: (k: ActKind) => void }) {
   const [open, setOpen] = useState(false);
   const [pos, setPos] = useState<{ top: number; left: number } | null>(null);
   const btnRef = useRef<HTMLButtonElement>(null);
@@ -242,9 +251,11 @@ function RowMenu({ r, onEdit, onHistory, onAct }: { r: Reminder; onEdit: () => v
           style={{ top: pos?.top ?? 0, left: pos?.left ?? 0, visibility: pos ? 'visible' : 'hidden' }}>
           <button role="menuitem" onClick={item(onEdit)}><Pencil />Ubah</button>
           <button role="menuitem" onClick={item(onHistory)}><History />Riwayat perubahan</button>
+          {r.status === 'ACTIVE' && <button role="menuitem" onClick={item(() => onAct('process'))}><LoaderCircle />Tandai diproses</button>}
           {r.status !== 'COMPLETED' && <button role="menuitem" onClick={item(() => onAct('complete'))}><CheckCircle2 />Tandai selesai</button>}
           {r.status === 'ACTIVE' && <button role="menuitem" onClick={item(() => onAct('pause'))}><Pause />Jeda pengingat</button>}
-          {r.status !== 'ACTIVE' && <button role="menuitem" onClick={item(() => onAct('resume'))}><Play />Aktifkan lagi</button>}
+          {r.status === 'IN_PROGRESS' && <button role="menuitem" onClick={item(() => onAct('unprocess'))}><Undo2 />Batalkan proses</button>}
+          {(r.status === 'PAUSED' || r.status === 'COMPLETED') && <button role="menuitem" onClick={item(() => onAct('resume'))}><Play />Aktifkan lagi</button>}
           <button role="menuitem" className="danger" onClick={item(() => onAct('delete'))}><Trash2 />Hapus</button>
         </div>,
         document.body,
@@ -375,7 +386,7 @@ const FIELDS: [keyof Reminder, string, (v: unknown) => string][] = [
   ['name', 'Nama', v => String(v || '—')], ['divisionName', 'Unit kerja', v => String(v || '—')], ['category', 'Kategori', v => String(v || '—')],
   ['provider', 'Provider', v => String(v || '—')], ['dueDate', 'Jatuh tempo', v => fmtDate(v as string)],
   ['reminderDays', 'Hari pengingat', v => (v as number[]).map(d => (d === 0 ? 'H' : `H-${d}`)).join(', ')],
-  ['status', 'Status', v => ({ ACTIVE: 'Aktif', PAUSED: 'Dijeda', COMPLETED: 'Selesai' }[v as string] || String(v))],
+  ['status', 'Status', v => ({ ACTIVE: 'Aktif', IN_PROGRESS: 'Diproses', PAUSED: 'Dijeda', COMPLETED: 'Selesai' }[v as string] || String(v))],
   ['recipients', 'Penerima', v => String(v || '—')], ['channelEmail', 'Email', v => (v ? 'Ya' : 'Tidak')], ['channelTelegram', 'Telegram', v => (v ? 'Ya' : 'Tidak')],
   ['description', 'Keterangan', v => String(v || '—')], ['recurrenceType', 'Berulang', v => ({ NONE: 'Tidak', MONTHLY: 'Bulanan', YEARLY: 'Tahunan' }[v as string] || String(v))],
 ];

@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { AlertTriangle, ArrowRight, CalendarClock, CheckCircle2, Plus } from 'lucide-react';
 import { call } from '../lib/api';
-import { FRESH_VAR, fmtDate, freshness } from '../lib/format';
+import { FRESH_VAR, fmtDate, freshness, isOpen } from '../lib/format';
 import type { Reminder } from '../lib/types';
 import { useSession } from '../session';
 import { Empty, ErrorBox, StatusBadge, useLoad } from '../components/ui';
@@ -14,7 +14,7 @@ export function HomePage() {
   const [creating, setCreating] = useState(false);
   const { data, error, loading, reload } = useLoad(() => call<{ today: string; reminders: Reminder[] }>('reminders.list', { divisionId: div || undefined }), [div]);
   const all = data?.reminders || [];
-  const active = all.filter(r => r.status === 'ACTIVE');
+  const active = all.filter(isOpen);
   const count = (fn: (d: number) => boolean) => active.filter(r => r.daysLeft != null && fn(r.daysLeft)).length;
   const kpis = [
     { key: 'semua', label: 'Reminder aktif', val: active.length, tone: 'var(--brand)' },

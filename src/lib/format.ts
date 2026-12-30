@@ -38,6 +38,9 @@ export const addDays = (iso: string, n: number) => {
 export const daysBetween = (a: string, b: string) =>
   Math.round((Date.parse(b.slice(0, 10) + 'T00:00:00Z') - Date.parse(a.slice(0, 10) + 'T00:00:00Z')) / 864e5);
 
+/** Masih berjalan dan tetap diingatkan: aktif atau sedang diproses */
+export const isOpen = (r: Pick<Reminder, 'status'>) => r.status === 'ACTIVE' || r.status === 'IN_PROGRESS';
+
 export type Fresh = 'fresh' | 'watch' | 'critical' | 'expired' | 'neutral';
 
 /** Status kesegaran: Aman > 30 hari, Waspada 8–30, Kritis 1–7, Jatuh tempo ≤ 0 */

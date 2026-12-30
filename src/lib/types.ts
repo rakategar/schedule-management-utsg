@@ -35,7 +35,7 @@ export interface Division {
 }
 
 export type Preset = 'STANDAR' | 'KETAT' | 'PANJANG' | 'CUSTOM';
-export type Status = 'ACTIVE' | 'PAUSED' | 'COMPLETED';
+export type Status = 'ACTIVE' | 'IN_PROGRESS' | 'PAUSED' | 'COMPLETED';
 export type Recurrence = 'NONE' | 'MONTHLY' | 'YEARLY';
 
 export interface Reminder {

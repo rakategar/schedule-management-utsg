@@ -23,11 +23,13 @@ const HEAD = ['No.', 'No. Reminder', 'Nama Tugas', 'Unit Kerja', 'Kategori', 'Ve
 const XLSX_WIDTH = [6, 22, 44, 24, 22, 24, 13, 14, 16, 11, 16, 40, 20, 15];
 const PDF_WIDTH = [8, 22, 42, 20, 18, 20, 16, 14, 15, 13, 15, 38, 18, 16]; // mm, total 275 = A4 landscape − margin
 
+export const XLSX_MIME = 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet';
+
 const pad = (n: number) => String(n).padStart(2, '0');
 /** YYYY-MM-DD → DD-MM-YYYY */
 const dmy = (iso: string | null) => (iso ? iso.slice(0, 10).split('-').reverse().join('-') : '-');
 
-const statusText = (r: Reminder) => ({ ACTIVE: 'On going', PAUSED: 'On going (dijeda)', COMPLETED: 'Done' }[r.status] || r.status);
+const statusText = (r: Reminder) => ({ ACTIVE: 'On going', IN_PROGRESS: 'On going (diproses)', PAUSED: 'On going (dijeda)', COMPLETED: 'Done' }[r.status] || r.status);
 
 const sisaHari = (r: Reminder) => {
   if (r.status === 'COMPLETED' || r.daysLeft == null) return '-';
@@ -44,14 +46,14 @@ const toRow = (r: Reminder, i: number) => [
 ];
 
 /** Waktu sekarang di WIB */
-function nowWib() {
+export function nowWib() {
   const j = new Date(Date.now() + 7 * 3600e3);
   const d = `${pad(j.getUTCDate())}-${pad(j.getUTCMonth() + 1)}-${j.getUTCFullYear()}`;
   const t = `${pad(j.getUTCHours())}:${pad(j.getUTCMinutes())}`;
   return { text: `${d} ${t}`, stamp: `${j.getUTCFullYear()}${pad(j.getUTCMonth() + 1)}${pad(j.getUTCDate())}-${pad(j.getUTCHours())}${pad(j.getUTCMinutes())}` };
 }
 
-async function loadImage(src: string) {
+export async function loadImage(src: string) {
   const blob = await (await fetch(src)).blob();
   const dataUrl = await new Promise<string>((res, rej) => {
     const fr = new FileReader();
@@ -68,9 +70,9 @@ async function loadImage(src: string) {
   return { dataUrl, ratio: width / height };
 }
 
-const logos = () => Promise.all([loadImage('/logo-usg.png'), loadImage('/leadwithus.png')]);
+export const logos = () => Promise.all([loadImage('/logo-usg.png'), loadImage('/leadwithus.png')]);
 
-function download(blob: Blob, name: string) {
+export function download(blob: Blob, name: string) {
   const url = URL.createObjectURL(blob);
   const a = document.createElement('a');
   a.href = url;
@@ -143,7 +145,7 @@ async function toXlsx(body: (string | number)[][], meta: ExportMeta, printed: st
   if (body.length) ws.autoFilter = { from: { row: 9, column: 1 }, to: { row: 9 + body.length, column: n } };
 
   const buf = await wb.xlsx.writeBuffer();
-  download(new Blob([buf], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' }), `${name}.xlsx`);
+  download(new Blob([buf], { type: XLSX_MIME }), `${name}.xlsx`);
 }
 
 async function toPdf(body: (string | number)[][], meta: ExportMeta, printed: string, name: string) {
