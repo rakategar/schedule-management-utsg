@@ -27,3 +27,15 @@ Setelah deploy, login sebagai superadmin lalu isi **Pengaturan → Alamat dashbo
 4. Telegram ID tersimpan di `NR_Users`. Tautan bisa diputus dari Profil (atau oleh superadmin di menu Pengguna).
 
 Isi **Pengaturan → Username bot Telegram** supaya halaman Profil menampilkan tombol untuk membuka bot.
+
+## Status reminder
+
+Aktif → **Diproses** → Selesai. Reminder yang sedang diproses tetap diingatkan sampai ditandai selesai, dan prosesnya bisa dibatalkan. Reminder yang dijeda tidak dikirim.
+
+## Impor dari Excel
+
+1. **Reminder → Impor Excel → Unduh template**, hapus baris contoh, lalu isi satu reminder per baris (maksimal 200).
+2. Unggah filenya. Server memeriksa tiap baris dan menampilkan hasilnya; belum ada yang disimpan.
+3. Tekan **Impor**. Hanya baris yang siap yang disimpan; baris yang salah atau duplikat dilewati.
+
+Fitur ini membutuhkan workflow n8n versi "Status Diproses dan impor Excel" atau yang lebih baru.
